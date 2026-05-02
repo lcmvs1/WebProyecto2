@@ -1,0 +1,139 @@
+/* FONDO GENERAL */
+body {
+    background: #f4f5f7;
+    font-family: 'Inter', sans-serif;
+}
+
+/* CENTRAR APP */
+.page {
+    display: flex;
+    justify-content: center;
+    padding: 40px;
+}
+
+/* CONTENEDOR PRINCIPAL */
+.app {
+    width: 1200px;
+    background: white;
+    border-radius: 16px;
+    padding: 25px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+}
+
+/* HEADER */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.header h2 {
+    font-size: 20px;
+    font-weight: 600;
+}
+
+/* BOTÓN VOLVER */
+.back-btn {
+    background: none;
+    border: none;
+    color: #0052cc;
+    cursor: pointer;
+    font-size: 14px;
+    width: auto;
+}
+
+.back-btn:hover {
+    text-decoration: underline;
+}
+
+.create-box {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 25px;
+    align-items: center;
+}
+
+/* INPUT */
+.create-box input {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #dfe1e6;
+    font-size: 14px;
+}
+
+/* BOTÓN */
+.create-box button {
+    background: #0052cc;
+    color: white;
+    border: none;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 14px;
+
+    /* 🔥 CLAVE */
+    width: auto;
+    min-width: 120px;
+}
+
+/* BOARD */
+.board {
+    display: flex;
+    gap: 20px;
+}
+
+/* COLUMNAS */
+.column {
+    flex: 1;
+    background: #f4f5f7;
+    padding: 15px;
+    border-radius: 12px;
+    min-height: 450px;
+}
+
+.column h3 {
+    font-size: 12px;
+    font-weight: 600;
+    color: #5e6c84;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+}
+
+/* COLORES */
+.pending {
+    border-top: 4px solid #ff4d4f;
+}
+
+.progress {
+    border-top: 4px solid #faad14;
+}
+
+.done {
+    border-top: 4px solid #52c41a;
+}
+
+/* TARJETAS */
+.card {
+    background: white;
+    padding: 12px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.card button {
+    margin-top: 8px;
+    width: 100%;
+    background: #0052cc;
+    color: white;
+    border: none;
+    padding: 6px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.done-card {
+    opacity: 0.6;
+}

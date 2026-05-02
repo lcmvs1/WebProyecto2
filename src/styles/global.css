@@ -1,0 +1,146 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+
+body {
+    margin: 0;
+    font-family: 'Inter', sans-serif;
+    background: #f4f5f7;
+}
+
+/* CONTENEDOR GENERAL */
+.container {
+    max-width: 1200px;
+    margin: auto;
+    padding: 20px;
+}
+
+/* AUTH (LOGIN / REGISTER) */
+.auth {
+    max-width: 350px;
+    margin: auto;
+    margin-top: 100px;
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* INPUTS */
+input {
+    display: block;
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+}
+
+/* BOTONES */
+button {
+    width: 100%;
+    padding: 10px;
+    border-radius: 6px;
+    border: none;
+    background: #0052cc;
+    color: white;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+button:hover {
+    background: #0747a6;
+}
+
+/* LINKS */
+.auth p {
+    margin-top: 10px;
+    text-align: center;
+    color: #0052cc;
+    cursor: pointer;
+}
+
+/* TITULOS */
+h1 {
+    text-align: center;
+    font-weight: 600;
+}
+
+h2 {
+    margin-bottom: 10px;
+}
+
+/* CONTENEDOR CENTRAL */
+.auth-container {
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+/* TARJETA LOGIN */
+.auth-card {
+    width: 350px;
+    background: white;
+    padding: 30px;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+    text-align: center;
+}
+
+/* TITULO */
+.auth-card h2 {
+    margin-bottom: 20px;
+}
+
+/* INPUTS */
+.auth-card input {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 15px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+    font-size: 14px;
+}
+
+/* BOTÓN */
+.auth-card button {
+    width: 100%;
+    padding: 12px;
+    background: #0052cc;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.auth-card button:hover {
+    background: #0747a6;
+}
+
+/* LINK */
+.auth-card p {
+    margin-top: 15px;
+    color: #0052cc;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.top-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.logout-btn {
+    width: auto;
+    padding: 8px 14px;
+    background: #ff4d4f;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.logout-btn:hover {
+    background: #d9363e;
+}
