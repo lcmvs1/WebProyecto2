@@ -53,16 +53,37 @@ app.post("/api/register", (req, res) => {
 
 
 let proyectos = [
-    { id: 1, nombre: "Proyecto 1", descripcion: "Demo" },
-    { id: 2, nombre: "Proyecto 2", descripcion: "Test" }
+    { id: 1, nombre: "Proyecto Prueba", descripcion: "Test" }
 ];
 
 app.get("/api/projects", (req, res) => {
-    res.json(proyectos);
+    const { usuario_id } = req.query;
+
+    if (!usuario_id) {
+        return res.json(proyectos);
+    }
+
+    const proyectosUsuario = proyectoUsuarios
+        .filter(pu => pu.usuario_id === parseInt(usuario_id))
+        .map(pu => proyectos.find(p => p.id === pu.proyecto_id));
+
+    res.json(proyectosUsuario);
 });
 
+app.get("/api/projects/:id/users", (req, res) => {
+    const proyectoId = parseInt(req.params.id);
+
+    const usuariosDelProyecto = proyectoUsuarios
+        .filter(pu => pu.proyecto_id === proyectoId)
+        .map(pu => usuarios.find(u => u.id === pu.usuario_id));
+
+    res.json(usuariosDelProyecto);
+});
+
+let proyectoUsuarios = [];
+
 app.post("/api/projects", (req, res) => {
-    const { nombre, descripcion } = req.body;
+    const { nombre, descripcion, usuarios_ids } = req.body;
 
     const nuevo = {
         id: proyectos.length + 1,
@@ -71,6 +92,13 @@ app.post("/api/projects", (req, res) => {
     };
 
     proyectos.push(nuevo);
+
+    usuarios_ids.forEach(uid => {
+        proyectoUsuarios.push({
+            proyecto_id: nuevo.id,
+            usuario_id: uid
+        });
+    });
 
     res.json(nuevo);
 });
@@ -110,19 +138,85 @@ app.get("/api/tickets", (req, res) => {
 });
 
 app.post("/api/tickets", (req, res) => {
-    const { titulo, estado, proyecto_id, usuario_id } = req.body;
+    const { titulo, descripcion, estado, proyecto_id, usuario_id } = req.body;
+
+    // validar campos
+    if (!titulo || !titulo.trim() || !estado || !proyecto_id || !usuario_id) {
+        return res.status(400).json({ error: "Faltan datos obligatorios" });
+    }
+
+    const estadosValidos = ["pendiente", "en progreso", "hecho"];
+    if (!estadosValidos.includes(estado)) {
+        return res.status(400).json({ error: "Estado inválido" });
+    }
+
+    const existeUsuario = usuarios.find(u => u.id === usuario_id);
+    if (!existeUsuario) {
+        return res.status(400).json({ error: "Usuario no existe" });
+    }
+
+    const pertenece = proyectoUsuarios.find(
+        pu => pu.proyecto_id === proyecto_id && pu.usuario_id === usuario_id
+    );
+
+    if (!pertenece) {
+        return res.status(400).json({ error: "Usuario no pertenece al proyecto" });
+    }
 
     const nuevo = {
         id: tickets.length + 1,
         titulo,
+        descripcion: descripcion || "",
         estado,
         proyecto_id,
-        usuario_id
+        usuario_id,
+        fecha_creacion: new Date().toISOString()
     };
 
     tickets.push(nuevo);
-
     res.json(nuevo);
+});
+
+app.put("/api/tickets/edit/:id", (req, res) => {
+    const id = parseInt(req.params.id);
+    const { titulo, descripcion, usuario_id } = req.body;
+
+    const ticket = tickets.find(t => t.id === id);
+    if (!ticket) {
+        return res.status(404).json({ error: "Ticket no encontrado" });
+    }
+
+    if (titulo && titulo.trim()) ticket.titulo = titulo;
+    if (descripcion !== undefined) ticket.descripcion = descripcion;
+    if (usuario_id !== undefined) {
+        const usuarioId = parseInt(usuario_id);
+        const pertenece = proyectoUsuarios.find(
+            pu => pu.proyecto_id === ticket.proyecto_id && pu.usuario_id === usuarioId
+        );
+
+        if (!pertenece) {
+            return res.status(400).json({ error: "Usuario no pertenece al proyecto" });
+        }
+
+        ticket.usuario_id = usuarioId;
+    }
+
+    res.json(ticket);
+});
+
+app.get("/api/tickets/:id", (req, res) => {
+    const id = parseInt(req.params.id);
+    const ticket = tickets.find(t => t.id === id);
+
+    if (!ticket) {
+        return res.status(404).json({ error: "Ticket no encontrado" });
+    }
+
+    res.json(ticket);
+});
+
+app.get("/api/users", (req, res) => {
+    res.json(usuarios);
 });
 
 app.put("/api/tickets/:id", (req, res) => {
@@ -131,12 +225,35 @@ app.put("/api/tickets/:id", (req, res) => {
 
     const ticket = tickets.find(t => t.id === id);
 
-    if (ticket) {
-        ticket.estado = estado;
-        return res.json(ticket);
+    if (!ticket) {
+        return res.status(404).json({ error: "Ticket no encontrado" });
     }
 
-    res.status(404).json({ error: "Ticket no encontrado" });
+    const estadosValidos = ["pendiente", "en progreso", "hecho"];
+
+    if (!estadosValidos.includes(estado)) {
+        return res.status(400).json({ error: "Estado inválido" });
+    }
+
+    //  reglas de transición
+    const transiciones = {
+        "pendiente": ["en progreso"],
+        "en progreso": ["hecho", "pendiente"],
+        "hecho": ["en progreso"]
+    };
+
+    if (!transiciones[ticket.estado].includes(estado)) {
+        return res.status(400).json({ error: "Movimiento no permitido" });
+    }
+
+    //  no iniciar sin responsable
+    if (estado === "en progreso" && !ticket.usuario_id) {
+        return res.status(400).json({ error: "Debe asignar responsable" });
+    }
+
+    ticket.estado = estado;
+
+    res.json(ticket);
 });
 
 app.listen(3000, () => {

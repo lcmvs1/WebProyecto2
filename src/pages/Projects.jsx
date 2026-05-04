@@ -10,14 +10,34 @@ const Projects = () => {
     const [projects, setProjects] = useState([]);
     const [nombre, setNombre] = useState("");
     const [descripcion, setDescripcion] = useState("");
+    const user = JSON.parse(localStorage.getItem("user"));
+    const [usuarios, setUsuarios] = useState([]);
+    const [seleccionados, setSeleccionados] = useState([]);
 
     const crearProyecto = () => {
+
+        if (!nombre.trim() || !descripcion.trim()) {
+            alert("Nombre y descripción son obligatorios");
+            return;
+        }
+
+        if (seleccionados.length === 0) {
+            alert("Debes seleccionar al menos un usuario");
+            return;
+        }
+
         axios.post("http://localhost:3000/api/projects", {
             nombre,
-            descripcion
-        }).then(() => {
-            window.location.reload();
-        });
+            descripcion,
+            usuarios_ids: [...new Set([user.id, ...seleccionados])]
+        })
+            .then(() => {
+                window.location.reload();
+            })
+            .catch(err => {
+                const mensaje = err.response?.data?.error || "Error al crear proyecto";
+                alert(mensaje);
+            });
     };
 
     const eliminarProyecto = (id) => {
@@ -33,10 +53,16 @@ const Projects = () => {
     };
 
     useEffect(() => {
-        axios.get("http://localhost:3000/api/projects")
+        axios.get("http://localhost:3000/api/projects", {
+            params: { usuario_id: user.id }
+        })
             .then(res => {
                 setProjects(res.data);
             });
+    }, []);
+    useEffect(() => {
+        axios.get("http://localhost:3000/api/users")
+            .then(res => setUsuarios(res.data));
     }, []);
 
     return (
@@ -58,6 +84,28 @@ const Projects = () => {
                     placeholder="Descripción"
                     onChange={(e) => setDescripcion(e.target.value)}
                 />
+                <div className="users-box">
+                    <p>Seleccionar usuarios:</p>
+
+                    {usuarios.map(u => (
+                        <label key={u.id} className="user-item">
+                            <input
+                                type="checkbox"
+                                value={u.id}
+                                onChange={(e) => {
+                                    const id = parseInt(e.target.value);
+
+                                    if (e.target.checked) {
+                                        setSeleccionados([...seleccionados, id]);
+                                    } else {
+                                        setSeleccionados(seleccionados.filter(uid => uid !== id));
+                                    }
+                                }}
+                            />
+                            {u.nombre}
+                        </label>
+                    ))}
+                </div>
 
                 <button onClick={crearProyecto}>
                     Crear

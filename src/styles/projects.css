@@ -30,12 +30,14 @@
     min-height: 100vh;
 }
 
+
+
 .app {
     width: 1200px;
     background: white;
     border-radius: 16px;
     padding: 30px;
-    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
 }
 
 .projects-page {
@@ -101,4 +103,32 @@
 
 .delete-btn:hover {
     background: #ff7875;
+}
+
+.users-box {
+    background: #f4f5f7;
+    padding: 15px;
+    border-radius: 12px;
+    margin-top: 10px;
+}
+
+/* CONTENEDOR DE CADA USUARIO */
+.user-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+}
+
+/* CHECKBOX */
+.user-item input {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+/* TEXTO */
+.user-item span {
+    font-size: 14px;
 }
