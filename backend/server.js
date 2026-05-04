@@ -1,261 +1,342 @@
 const express = require("express");
 const cors = require("cors");
+const { pool } = require("./db");
 
 const app = express();
+
+
 
 app.use(cors());
 app.use(express.json());
 
+pool.query("SELECT NOW()")
+    .then(res => console.log(res.rows))
+    .catch(err => console.log(err));
 
-app.post("/api/login", (req, res) => {
+
+app.post("/api/login", async (req, res) => {
     const { email, password } = req.body;
 
-    const usuario = usuarios.find(
-        u => u.email === email && u.password === password
-    );
+    try {
+        const result = await pool.query(
+            "SELECT * FROM usuarios WHERE email = $1 AND password = $2",
+            [email, password]
+        );
 
-    if (!usuario) {
-        return res.status(401).json({ error: "Credenciales incorrectas" });
+        if (result.rows.length === 0) {
+            return res.status(401).json({ error: "Credenciales incorrectas" });
+        }
+
+        res.json(result.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error en servidor" });
     }
-
-    res.json(usuario);
 });
 
-let usuarios = [
-    {
-        id: 1,
-        nombre: "Laura",
-        email: "cardonalaura005@gmail.com",
-        password: "1234"
-    }
-];
-
-app.post("/api/register", (req, res) => {
+app.post("/api/register", async (req, res) => {
     const { nombre, email, password } = req.body;
 
-    const existe = usuarios.find(u => u.email === email);
+    try {
+        const existe = await pool.query(
+            "SELECT * FROM usuarios WHERE email = $1",
+            [email]
+        );
 
-    if (existe) {
-        return res.status(400).json({ error: "Usuario ya existe" });
+        if (existe.rows.length > 0) {
+            return res.status(400).json({ error: "Usuario ya existe" });
+        }
+
+        const nuevo = await pool.query(
+            "INSERT INTO usuarios (nombre, email, password) VALUES ($1, $2, $3) RETURNING *",
+            [nombre, email, password]
+        );
+
+        res.json(nuevo.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error en servidor" });
     }
+});
 
-    const nuevoUsuario = {
-        id: usuarios.length + 1,
-        nombre,
-        email,
-        password
-    };
-
-    usuarios.push(nuevoUsuario);
-
-    res.json(nuevoUsuario);
+app.get("/api/users", async (req, res) => {
+    try {
+        const result = await pool.query("SELECT * FROM usuarios");
+        res.json(result.rows);
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al obtener usuarios" });
+    }
 });
 
 
-let proyectos = [
-    { id: 1, nombre: "Proyecto Prueba", descripcion: "Test" }
-];
 
-app.get("/api/projects", (req, res) => {
+app.get("/api/projects", async (req, res) => {
     const { usuario_id } = req.query;
 
-    if (!usuario_id) {
-        return res.json(proyectos);
+    try {
+        const result = await pool.query(
+            `SELECT p.*
+             FROM proyectos p
+             JOIN proyecto_usuarios pu ON p.id = pu.proyecto_id
+             WHERE pu.usuario_id = $1`,
+            [usuario_id]
+        );
+
+        res.json(result.rows);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al obtener proyectos" });
     }
-
-    const proyectosUsuario = proyectoUsuarios
-        .filter(pu => pu.usuario_id === parseInt(usuario_id))
-        .map(pu => proyectos.find(p => p.id === pu.proyecto_id));
-
-    res.json(proyectosUsuario);
 });
-
-app.get("/api/projects/:id/users", (req, res) => {
+app.get("/api/projects/:id/users", async (req, res) => {
     const proyectoId = parseInt(req.params.id);
 
-    const usuariosDelProyecto = proyectoUsuarios
-        .filter(pu => pu.proyecto_id === proyectoId)
-        .map(pu => usuarios.find(u => u.id === pu.usuario_id));
+    try {
+        const result = await pool.query(
+            `SELECT u.*
+             FROM usuarios u
+             JOIN proyecto_usuarios pu ON u.id = pu.usuario_id
+             WHERE pu.proyecto_id = $1`,
+            [proyectoId]
+        );
 
-    res.json(usuariosDelProyecto);
+        res.json(result.rows);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al obtener usuarios" });
+    }
 });
 
-let proyectoUsuarios = [];
-
-app.post("/api/projects", (req, res) => {
+app.post("/api/projects", async (req, res) => {
     const { nombre, descripcion, usuarios_ids } = req.body;
 
-    const nuevo = {
-        id: proyectos.length + 1,
-        nombre,
-        descripcion
-    };
+    try {
+        if (!nombre || !descripcion || !usuarios_ids || usuarios_ids.length === 0) {
+            return res.status(400).json({ error: "Datos incompletos" });
+        }
 
-    proyectos.push(nuevo);
+        // 1. crear proyecto
+        const proyecto = await pool.query(
+            "INSERT INTO proyectos (nombre, descripcion) VALUES ($1, $2) RETURNING *",
+            [nombre, descripcion]
+        );
 
-    usuarios_ids.forEach(uid => {
-        proyectoUsuarios.push({
-            proyecto_id: nuevo.id,
-            usuario_id: uid
-        });
-    });
+        const proyectoId = proyecto.rows[0].id;
 
-    res.json(nuevo);
+        // 2. asignar usuarios
+        for (let uid of usuarios_ids) {
+            await pool.query(
+                "INSERT INTO proyecto_usuarios (proyecto_id, usuario_id) VALUES ($1, $2)",
+                [proyectoId, uid]
+            );
+        }
+
+        res.json(proyecto.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al crear proyecto" });
+    }
 });
 
 
-app.delete("/api/projects/:id", (req, res) => {
+app.delete("/api/projects/:id", async (req, res) => {
     const id = parseInt(req.params.id);
 
-    proyectos = proyectos.filter(p => p.id !== id);
+    try {
+        await pool.query("DELETE FROM proyectos WHERE id = $1", [id]);
 
-    res.json({ mensaje: "Proyecto eliminado" });
+        res.json({ mensaje: "Proyecto eliminado" });
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al eliminar proyecto" });
+    }
 });
 
-let tickets = [
-    { id: 1, titulo: "Error login", estado: "pendiente", proyecto_id: 1, usuario_id: 1 },
-    { id: 2, titulo: "UI bug", estado: "en progreso", proyecto_id: 1, usuario_id: 1 }
-];
 
-app.get("/api/tickets", (req, res) => {
+app.get("/api/tickets", async (req, res) => {
     const { proyecto_id, usuario_id } = req.query;
 
-    let filtrados = tickets;
+    try {
+        let query = "SELECT * FROM tickets WHERE 1=1";
+        let values = [];
 
-    if (proyecto_id) {
-        filtrados = filtrados.filter(
-            t => t.proyecto_id === parseInt(proyecto_id)
-        );
+        if (proyecto_id) {
+            values.push(proyecto_id);
+            query += ` AND proyecto_id = $${values.length}`;
+        }
+
+        if (usuario_id) {
+            values.push(usuario_id);
+            query += ` AND usuario_id = $${values.length}`;
+        }
+
+        const result = await pool.query(query, values);
+
+        res.json(result.rows);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al obtener tickets" });
     }
-
-    if (usuario_id) {
-        filtrados = filtrados.filter(
-            t => t.usuario_id === parseInt(usuario_id)
-        );
-    }
-
-    res.json(filtrados);
 });
 
-app.post("/api/tickets", (req, res) => {
+app.post("/api/tickets", async (req, res) => {
     const { titulo, descripcion, estado, proyecto_id, usuario_id } = req.body;
 
-    // validar campos
-    if (!titulo || !titulo.trim() || !estado || !proyecto_id || !usuario_id) {
-        return res.status(400).json({ error: "Faltan datos obligatorios" });
-    }
+    try {
+        // VALIDACIONES
+        if (!titulo || !titulo.trim() || !estado || !proyecto_id || !usuario_id) {
+            return res.status(400).json({ error: "Faltan datos obligatorios" });
+        }
 
-    const estadosValidos = ["pendiente", "en progreso", "hecho"];
-    if (!estadosValidos.includes(estado)) {
-        return res.status(400).json({ error: "Estado inválido" });
-    }
+        const estadosValidos = ["pendiente", "en progreso", "hecho"];
+        if (!estadosValidos.includes(estado)) {
+            return res.status(400).json({ error: "Estado inválido" });
+        }
 
-    const existeUsuario = usuarios.find(u => u.id === usuario_id);
-    if (!existeUsuario) {
-        return res.status(400).json({ error: "Usuario no existe" });
-    }
-
-    const pertenece = proyectoUsuarios.find(
-        pu => pu.proyecto_id === proyecto_id && pu.usuario_id === usuario_id
-    );
-
-    if (!pertenece) {
-        return res.status(400).json({ error: "Usuario no pertenece al proyecto" });
-    }
-
-    const nuevo = {
-        id: tickets.length + 1,
-        titulo,
-        descripcion: descripcion || "",
-        estado,
-        proyecto_id,
-        usuario_id,
-        fecha_creacion: new Date().toISOString()
-    };
-
-    tickets.push(nuevo);
-    res.json(nuevo);
-});
-
-app.put("/api/tickets/edit/:id", (req, res) => {
-    const id = parseInt(req.params.id);
-    const { titulo, descripcion, usuario_id } = req.body;
-
-    const ticket = tickets.find(t => t.id === id);
-    if (!ticket) {
-        return res.status(404).json({ error: "Ticket no encontrado" });
-    }
-
-    if (titulo && titulo.trim()) ticket.titulo = titulo;
-    if (descripcion !== undefined) ticket.descripcion = descripcion;
-    if (usuario_id !== undefined) {
-        const usuarioId = parseInt(usuario_id);
-        const pertenece = proyectoUsuarios.find(
-            pu => pu.proyecto_id === ticket.proyecto_id && pu.usuario_id === usuarioId
+        const pertenece = await pool.query(
+            `SELECT * FROM proyecto_usuarios 
+     WHERE proyecto_id = $1 AND usuario_id = $2`,
+            [proyecto_id, usuario_id]
         );
 
-        if (!pertenece) {
+        if (pertenece.rows.length === 0) {
             return res.status(400).json({ error: "Usuario no pertenece al proyecto" });
         }
 
-        ticket.usuario_id = usuarioId;
+        // INSERT
+        const result = await pool.query(
+            `INSERT INTO tickets (titulo, descripcion, estado, proyecto_id, usuario_id)
+             VALUES ($1, $2, $3, $4, $5)
+             RETURNING *`,
+            [titulo, descripcion || "", estado, proyecto_id, usuario_id]
+        );
+
+        res.json(result.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al crear ticket" });
     }
-
-    res.json(ticket);
 });
-
-app.get("/api/tickets/:id", (req, res) => {
+app.put("/api/tickets/edit/:id", async (req, res) => {
     const id = parseInt(req.params.id);
-    const ticket = tickets.find(t => t.id === id);
+    const { titulo, descripcion, usuario_id } = req.body;
 
-    if (!ticket) {
-        return res.status(404).json({ error: "Ticket no encontrado" });
+    try {
+        const ticketRes = await pool.query(
+            "SELECT * FROM tickets WHERE id = $1",
+            [id]
+        );
+
+        const ticket = ticketRes.rows[0];
+
+        if (!ticket) {
+            return res.status(404).json({ error: "Ticket no encontrado" });
+        }
+
+        // validar usuario pertenece al proyecto
+        if (usuario_id) {
+            const pertenece = await pool.query(
+                `SELECT * FROM proyecto_usuarios 
+                 WHERE proyecto_id = $1 AND usuario_id = $2`,
+                [ticket.proyecto_id, usuario_id]
+            );
+
+            if (pertenece.rows.length === 0) {
+                return res.status(400).json({ error: "Usuario no pertenece al proyecto" });
+            }
+        }
+
+        const result = await pool.query(
+            `UPDATE tickets
+             SET titulo = $1,
+                 descripcion = $2,
+                 usuario_id = $3
+             WHERE id = $4
+             RETURNING *`,
+            [titulo, descripcion, usuario_id, id]
+        );
+
+        res.json(result.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al editar ticket" });
     }
-
-    res.json(ticket);
 });
 
-app.get("/api/users", (req, res) => {
-    res.json(usuarios);
+app.get("/api/tickets/:id", async (req, res) => {
+    const id = parseInt(req.params.id);
+
+    try {
+        const result = await pool.query(
+            "SELECT * FROM tickets WHERE id = $1",
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: "Ticket no encontrado" });
+        }
+
+        res.json(result.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al obtener ticket" });
+    }
 });
 
-app.put("/api/tickets/:id", (req, res) => {
+app.put("/api/tickets/:id", async (req, res) => {
     const id = parseInt(req.params.id);
     const { estado } = req.body;
 
-    const ticket = tickets.find(t => t.id === id);
+    try {
+        const ticketRes = await pool.query(
+            "SELECT * FROM tickets WHERE id = $1",
+            [id]
+        );
 
-    if (!ticket) {
-        return res.status(404).json({ error: "Ticket no encontrado" });
+        if (ticketRes.rows.length === 0) {
+            return res.status(404).json({ error: "Ticket no encontrado" });
+        }
+
+        const ticket = ticketRes.rows[0];
+
+        const transiciones = {
+            "pendiente": ["en progreso"],
+            "en progreso": ["hecho", "pendiente"],
+            "hecho": ["en progreso"]
+        };
+
+        if (!transiciones[ticket.estado].includes(estado)) {
+            return res.status(400).json({ error: "Movimiento no permitido" });
+        }
+        if (estado === "en progreso" && !ticket.usuario_id) {
+            return res.status(400).json({ error: "Debe asignar responsable" });
+        }
+
+        const updated = await pool.query(
+            "UPDATE tickets SET estado = $1 WHERE id = $2 RETURNING *",
+            [estado, id]
+        );
+
+        res.json(updated.rows[0]);
+
+    } catch (error) {
+        console.log(error);
+        res.status(500).json({ error: "Error al actualizar estado" });
     }
-
-    const estadosValidos = ["pendiente", "en progreso", "hecho"];
-
-    if (!estadosValidos.includes(estado)) {
-        return res.status(400).json({ error: "Estado inválido" });
-    }
-
-    //  reglas de transición
-    const transiciones = {
-        "pendiente": ["en progreso"],
-        "en progreso": ["hecho", "pendiente"],
-        "hecho": ["en progreso"]
-    };
-
-    if (!transiciones[ticket.estado].includes(estado)) {
-        return res.status(400).json({ error: "Movimiento no permitido" });
-    }
-
-    //  no iniciar sin responsable
-    if (estado === "en progreso" && !ticket.usuario_id) {
-        return res.status(400).json({ error: "Debe asignar responsable" });
-    }
-
-    ticket.estado = estado;
-
-    res.json(ticket);
 });
 
 app.listen(3000, () => {
     console.log("Backend corriendo en http://localhost:3000");
 });
+
